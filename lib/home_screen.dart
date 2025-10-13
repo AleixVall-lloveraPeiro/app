@@ -139,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               title: 'App Blocker',
               subtitle: 'Select apps to block and regain control of your time.',
               icon: Icons.block,
-              color: const Color.fromARGB(255, 0, 0, 0),
+              color: const Color.fromARGB(255, 18, 184, 9),
               maxWidth: screenWidth - 120,
             ),
             const SizedBox(height: 24),
