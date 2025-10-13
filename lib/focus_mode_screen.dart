@@ -237,6 +237,159 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     );
   }
 
+  void _showInfoDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.timer, color: Colors.blueAccent),
+            SizedBox(width: 12),
+            Text(
+              'How does it work?',
+              style: GoogleFonts.playfairDisplay(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Maximize your productivity with timed focus sessions:',
+                style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+              ),
+              SizedBox(height: 20),
+              
+              _buildInfoItem(
+                number: '1',
+                title: 'Pomodoro Technique',
+                description: 'Work in focused 25-minute sessions followed by 5-minute breaks. This scientifically proven method helps maintain concentration and prevent burnout.',
+              ),
+              
+              _buildInfoItem(
+                number: '2',
+                title: 'App Blocking',
+                description: 'Selected apps are automatically blocked during focus sessions. When you try to open them, you\'ll be redirected back here.',
+              ),
+              
+              _buildInfoItem(
+                number: '3',
+                title: 'Flexible Timing',
+                description: 'Use the standard Pomodoro method or set custom work/break durations that fit your workflow.',
+              ),
+              
+              _buildInfoItem(
+                number: '4',
+                title: 'Safe & Controlled',
+                description: 'Critical system apps (Phone, Messages, Settings) are always accessible. You can stop the session anytime if you need full app access.',
+              ),
+              
+              SizedBox(height: 16),
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.lightbulb_outline, size: 16, color: Colors.blue.shade700),
+                        SizedBox(width: 8),
+                        Text(
+                          'Pro Tips:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      '• Block social media, games, and entertainment apps\n• Use breaks to stretch, hydrate, or rest your eyes\n• Track your completed cycles to build momentum\n• Combine with Daily Usage Goals for maximum productivity',
+                      style: TextStyle(fontSize: 12, color: Colors.blue.shade700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'START FOCUSING',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blueAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoItem({required String number, required String title, required String description}) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Colors.blueAccent,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Colors.black87,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _showConfigurationSheet() {
     Duration selectedDuration = const Duration(minutes: 25);
     bool isPomodoro = true;
@@ -427,6 +580,13 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
         backgroundColor: Colors.white,
         elevation: 0.5,
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.info_outline, color: Colors.blueAccent),
+            onPressed: _showInfoDialog,
+            tooltip: 'How Focus Mode works',
+          ),
+        ],
       ),
       body: Center(
         child: ValueListenableBuilder<bool>(

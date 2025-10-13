@@ -355,6 +355,159 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
     }
   }
 
+  void _showInfoDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.trending_up, color: Colors.blueAccent),
+            SizedBox(width: 12),
+            Text(
+              'How does it work?',
+              style: GoogleFonts.playfairDisplay(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Track and manage your screen time with streaks:',
+                style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+              ),
+              SizedBox(height: 20),
+              
+              _buildInfoItem(
+                number: '1',
+                title: 'Real-Time Tracking',
+                description: 'Your screen time is tracked in real-time, updating every second. The progress circle shows exactly how much time you\'ve used versus your daily limit.',
+              ),
+              
+              _buildInfoItem(
+                number: '2',
+                title: 'Streak System',
+                description: 'Build streaks by staying under your daily limit. Your current streak shows consecutive successful days, while max streak tracks your personal best.',
+              ),
+              
+              _buildInfoItem(
+                number: '3',
+                title: 'Smart Notifications',
+                description: 'Get notified when you\'re halfway through your limit, have 15 minutes left, 5 minutes left, and when you reach your daily limit.',
+              ),
+              
+              _buildInfoItem(
+                number: '4',
+                title: 'Daily Reset',
+                description: 'Your usage automatically resets at midnight each day. Streaks are calculated based on the previous day\'s usage compared to your limit.',
+              ),
+              
+              SizedBox(height: 16),
+              Container(
+                padding: EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.lightbulb_outline, size: 16, color: Colors.blue.shade700),
+                        SizedBox(width: 8),
+                        Text(
+                          'Usage Tips:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.blue.shade800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      '• Set realistic limits based on your daily routine\n• Use streaks as motivation to build better habits\n• Combine with Focus Mode for productive sessions\n• Check progress regularly to stay aware of your usage\n• Adjust your limit as your needs change over time',
+                      style: TextStyle(fontSize: 12, color: Colors.blue.shade700),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'GOT IT',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.blueAccent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoItem({required String number, required String title, required String description}) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: Colors.blueAccent,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Text(
+                number,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: Colors.black87,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  description,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Colors.grey.shade600,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Refresh all data including streaks
   Future<void> _refreshAllData() async {
     final currentStreak = await _manager.getCurrentStreak();
@@ -463,6 +616,13 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
         backgroundColor: Colors.white,
         elevation: 0.5,
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: Icon(Icons.info_outline, color: Colors.blueAccent),
+            onPressed: _showInfoDialog,
+            tooltip: 'How Daily Usage Goals work',
+          ),
+        ],
       ),
       body: SafeArea(
         child: Padding(
