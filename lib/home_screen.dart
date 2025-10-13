@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons/lucide_icons.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'mindful_usage_mode.dart';
 import 'focus_mode.dart';
 import 'focus_mode_screen.dart';
 import 'daily_usage_goal.dart';
@@ -12,7 +10,7 @@ import 'app_blocker.dart';
 /// The main screen of the application where users can select and manage
 /// different productivity and mindful usage modes.
 ///
-/// This screen provides access to features like Mindful Usage Mode, App Blocker,
+/// This screen provides access to features like App Blocker,
 /// Daily Usage Goal, and Pomodoro Focus Mode.
 class HomeScreen extends StatefulWidget {
   /// Creates a [HomeScreen] widget.
@@ -24,18 +22,8 @@ class HomeScreen extends StatefulWidget {
 
 /// The state for the [HomeScreen] widget.
 ///
-/// Manages the state and logic for various modes, including mindful mode and
-/// app blocker, and handles UI animations and navigation.
+/// Manages the state and logic for various modes and handles UI animations and navigation.
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
-  /// Indicates whether Mindful Usage Mode is currently active.
-  bool isMindfulModeOn = false;
-
-  /// Indicates whether App Blocker is currently active.
-  bool isAppBlockerOn = false;
-
-  /// Instance of [MindfulUsageMode] to control mindful usage features.
-  final MindfulUsageMode mindfulUsageMode = MindfulUsageMode();
-
   /// Instance of [FocusMode] to manage focus sessions.
   final FocusMode focusMode = FocusMode();
 
@@ -59,24 +47,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       CurvedAnimation(parent: _playController, curve: Curves.easeInOut),
     );
     
-    _loadMindfulModeState();
     _loadAppBlockerState();
-  }
-
-  /// Loads the saved state of the Mindful Usage Mode from shared preferences.
-  
-  /// Loads the saved state of the Mindful Usage Mode from shared preferences.
-  ///
-  /// If the mode was previously active, it restarts the mindful usage tracking.
-  Future<void> _loadMindfulModeState() async {
-    final prefs = await SharedPreferences.getInstance();
-    setState(() {
-      isMindfulModeOn = prefs.getBool('isMindfulModeOn') ?? false;
-    });
-    
-    if (isMindfulModeOn) {
-      mindfulUsageMode.start(silent: true);
-    }
   }
 
   /// Loads the saved state of the App Blocker from shared preferences.
@@ -84,121 +55,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   /// Initializes the app blocker and updates its active status.
   Future<void> _loadAppBlockerState() async {
     await appBlocker.initialize();
-    setState(() {
-      isAppBlockerOn = appBlocker.isActive;
-    });
-  }
-
-  /// Saves the current state of the Mindful Usage Mode to shared preferences.
-  ///
-  /// [state] indicates whether the mindful mode is active (`true`) or inactive (`false`).
-  Future<void> _saveMindfulModeState(bool state) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isMindfulModeOn', state);
   }
 
   @override
   void dispose() {
-    mindfulUsageMode.stop();
     focusMode.dispose();
     appBlocker.dispose();
     _playController.dispose();
     super.dispose();
   }
-
-  /// Toggles the Mindful Usage Mode on or off.
-  ///
-  /// If turning off, it displays a confirmation dialog to the user.
-  /// If turning on, it activates the mode and shows a success message.
-  void _toggleMindfulMode() {
-    if (isMindfulModeOn) {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (BuildContext context) {
-          return AlertDialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            backgroundColor: Colors.white,
-            title: Text(
-              'Are you sure?',
-              style: GoogleFonts.playfairDisplay(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
-              ),
-            ),
-            content: Text(
-              'You were doing great. Are you sure you want to stop being mindful now?',
-              style: GoogleFonts.playfairDisplay(
-                fontSize: 16,
-                color: Colors.black54,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  'Cancel',
-                  style: GoogleFonts.playfairDisplay(
-                    fontSize: 16,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  setState(() {
-                    isMindfulModeOn = false;
-                    mindfulUsageMode.stop();
-                  });
-                  _saveMindfulModeState(false);
-                  Navigator.of(context).pop();
-                },
-                child: Text(
-                  'Yes, stop it',
-                  style: GoogleFonts.playfairDisplay(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.redAccent,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
-      );
-    } else {
-      setState(() {
-        isMindfulModeOn = true;
-        mindfulUsageMode.start(silent: false);
-      });
-      _saveMindfulModeState(true);
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Mindful mode activated ✨',
-            style: GoogleFonts.playfairDisplay(
-              fontSize: 16,
-              color: Colors.white,
-            ),
-          ),
-          backgroundColor: Colors.green.shade700,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-
 
   /// Navigates to the [FocusModeScreen] to start a focus session.
   void _startFocusMode() {
@@ -258,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Text(
-              'Choose your presence mode:',
+              'Choose your productivity mode:',
               textAlign: TextAlign.center,
               style: GoogleFonts.playfairDisplay(
                 fontSize: 20,
@@ -268,16 +133,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
             const SizedBox(height: 24),
 
-            // MANAGE BLOCKED APPS - MOVED TO TOP
+            // APP BLOCKER
             _buildAppBlockerOption(
               context,
               title: 'App Blocker',
               subtitle: 'Select apps to block and regain control of your time.',
               icon: Icons.block,
-              color: const Color.fromARGB(255, 67, 65, 65),
+              color: const Color.fromARGB(255, 0, 0, 0),
               maxWidth: screenWidth - 120,
             ),
             const SizedBox(height: 24),
+
             // DAILY USAGE GOAL
             GestureDetector(
               onTap: _navigateToDailyGoal,
@@ -334,18 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
             const SizedBox(height: 24),
-            // MINDFUL USAGE MODE
-            _buildOptionSwitch(
-              context,
-              title: 'Mindful Usage Mode',
-              subtitle: 'Receive a gentle reminder every 5 minutes you\'re using your phone.',
-              icon: Icons.timer,
-              color: const Color.fromARGB(255, 0, 200, 0),
-              isActive: isMindfulModeOn,
-              onToggle: _toggleMindfulMode,
-              maxWidth: screenWidth - 120,
-            ),
-            const SizedBox(height: 24),
+
             // POMODORO FOCUS MODE
             _buildPomodoroButton(
               context,
@@ -357,6 +212,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               maxWidth: screenWidth - 120,
             ),
             const SizedBox(height: 40),
+            
             Text(
               '"Clarity begins when noise ends."',
               textAlign: TextAlign.center,
@@ -368,92 +224,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  /// Builds a customizable option switch widget.
-  ///
-  /// This widget displays a title, subtitle, icon, and a toggle switch.
-  /// It's used for features that can be turned on or off, like Mindful Usage Mode.
-  ///
-  /// [context] The build context.
-  /// [title] The main title of the option.
-  /// [subtitle] A brief description of the option.
-  /// [icon] The icon to display next to the title.
-  /// [color] The accent color for the icon and switch.
-  /// [isActive] The current state of the switch (on/off).
-  /// [onToggle] The callback function when the switch is toggled.
-  /// [maxWidth] The maximum width for the text content.
-  Widget _buildOptionSwitch(
-    BuildContext context,
-    {
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required Color color,
-    required bool isActive,
-    required VoidCallback onToggle,
-    required double maxWidth,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withOpacity(0.1),
-            ),
-            child: Icon(icon, color: color, size: 28),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxWidth),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Colors.black45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Switch.adaptive(
-            value: isActive,
-            onChanged: (_) => onToggle(),
-            activeColor: color,
-          ),
-        ],
       ),
     );
   }
