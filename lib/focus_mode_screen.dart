@@ -22,6 +22,93 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   final ValueNotifier<bool> _isLoadingAppsNotifier = ValueNotifier(true);
   final TextEditingController _searchController = TextEditingController();
 
+  // Comprehensive list of apps that cannot/should not be blocked
+  static const _unblockablePackages = {
+    // Android System & Core Services
+    'com.android.settings',
+    'com.android.phone',
+    'com.android.dialer',
+    'com.android.contacts',
+    'com.android.messaging',
+    'com.android.systemui',
+    'com.android.launcher',
+    'com.android.incallui',
+    'com.android.providers.settings',
+    'com.android.keyguard',
+    'com.android.server.telecom',
+    'com.android.cellbroadcastreceiver', // Emergency alerts
+    
+    // Google Core Services
+    'com.google.android.dialer',
+    'com.google.android.contacts',
+    'com.google.android.apps.messaging',
+    'com.google.android.apps.emergencyassist',
+    'com.google.android.apps.safetyhub',
+    'com.google.android.gms', // Google Play Services
+    'com.google.android.gsf', // Google Services Framework
+    'com.google.android.permissioncontroller', // Permission manager
+    
+    // OEM Specific System Apps (Samsung, Xiaomi, OnePlus, etc.)
+    'com.sec.android.app.launcher',
+    'com.sec.android.app.contacts',
+    'com.sec.android.app.dialer',
+    'com.sec.android.app.samsungapps',
+    'com.samsung.android.messaging',
+    'com.miui.home', // Xiaomi Launcher
+    'com.miui.securitycenter',
+    'com.oneplus.launcher',
+    'com.huawei.systemmanager',
+    'com.coloros.safecenter', // Oppo Security
+    'com.oppo.launcher',
+    
+    // Critical Security & Emergency
+    'com.android.emergency',
+    'com.samsung.android.emergency',
+    'com.huawei.emergency',
+    'com.miui.securitycore',
+    
+    // Carrier Services
+    'com.android.stk', // SIM Toolkit
+    'com.android.stk2',
+    'com.carrier.*',
+    
+    // This app itself
+    'com.yourcompany.sumaia', // Replace with your actual package name
+  };
+
+  static const _unblockableKeywords = [
+    // System functionality
+    'settings',
+    'dialer',
+    'phone',
+    'emergency',
+    'contact',
+    'launcher',
+    'system ui',
+    'incallui',
+    'keyguard',
+    'security',
+    'carrier',
+    'operator',
+    'sim toolkit',
+    'stk',
+    
+    // Critical services
+    'messaging',
+    'sms',
+    'mms',
+    'call',
+    'camera', // Often needed for emergencies
+    'gallery', // Might be needed for ID/emergencies
+    
+    // Device management
+    'permission',
+    'provider',
+    'service',
+    'framework',
+    'google services',
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -35,31 +122,65 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     super.dispose();
   }
 
+  bool _shouldExcludeApp(Application app) {
+    // Check against package name blacklist
+    if (_unblockablePackages.any((package) => 
+        app.packageName == package || 
+        app.packageName.startsWith(package.replaceAll('.*', '')))) {
+      return true;
+    }
+
+    // Check against keyword blacklist in app name
+    if (_unblockableKeywords.any((keyword) => 
+        app.appName.toLowerCase().contains(keyword))) {
+      return true;
+    }
+
+    // Exclude this app itself
+    if (app.packageName.contains('sumaia') || 
+        app.appName.toLowerCase().contains('sumaia')) {
+      return true;
+    }
+
+    return false;
+  }
+
   Future<void> _loadInstalledApps() async {
-    List<Application> apps = await DeviceApps.getInstalledApplications(
-      includeAppIcons: true,
-      includeSystemApps: true,
-      onlyAppsWithLaunchIntent: true,
-    );
-    if (mounted) {
-      setState(() {
-        _installedApps = apps
-            .where((app) =>
-                app.appName != "Sumaia" && // Explicitly exclude Sumaia
-                app.enabled // Only enabled apps
-            )
-            .toList()
-          ..sort((a, b) => a.appName.toLowerCase().compareTo(b.appName.toLowerCase()));
-        _filteredApps = _installedApps;
-      });
-      _isLoadingAppsNotifier.value = false;
+    try {
+      List<Application> apps = await DeviceApps.getInstalledApplications(
+        includeAppIcons: true,
+        includeSystemApps: true,
+        onlyAppsWithLaunchIntent: true,
+      );
+      
+      if (mounted) {
+        setState(() {
+          _installedApps = apps
+              .where((app) => 
+                  app.enabled && 
+                  !_shouldExcludeApp(app))
+              .toList()
+            ..sort((a, b) => a.appName.toLowerCase().compareTo(b.appName.toLowerCase()));
+          _filteredApps = _installedApps;
+        });
+        _isLoadingAppsNotifier.value = false;
+      }
+    } catch (e) {
+      if (mounted) {
+        _isLoadingAppsNotifier.value = false;
+      }
     }
   }
 
   String _formatDuration(Duration duration) {
     String twoDigits(int n) => n.toString().padLeft(2, '0');
+    final hours = duration.inHours;
     final minutes = twoDigits(duration.inMinutes.remainder(60));
     final seconds = twoDigits(duration.inSeconds.remainder(60));
+    
+    if (hours > 0) {
+      return '${twoDigits(hours)}:$minutes:$seconds';
+    }
     return '$minutes:$seconds';
   }
 
@@ -117,7 +238,6 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   }
 
   void _showConfigurationSheet() {
-    // Temporary state for the modal sheet
     Duration selectedDuration = const Duration(minutes: 25);
     bool isPomodoro = true;
     List<String> selectedApps = List.from(_selectedAppsToBlock);
@@ -147,65 +267,71 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
               child: SafeArea(
-                child: SingleChildScrollView( 
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Header
-                      Padding(
-                        padding: const EdgeInsets.all(20.0),
-                        child: Text(
-                          'Configure Focus Session',
-                          style: GoogleFonts.playfairDisplay(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.black87),
-                        ),
+                child: Column(
+                  children: [
+                    // Header
+                    Padding(
+                      padding: const EdgeInsets.all(20.0),
+                      child: Text(
+                        'Configure Focus Session',
+                        style: GoogleFonts.playfairDisplay(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black87),
                       ),
+                    ),
 
-                      // Time Configuration
-                      _buildSectionCard(
-                        title: 'Choose your session interval',
-                        child: isPomodoro
-                            ? _buildPomodoroInfo()
-                            : _buildTimeConfiguration(
-                                duration: selectedDuration,
-                                onTimeChanged: (newDuration) {
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            // Time Configuration
+                            _buildSectionCard(
+                              title: 'Choose your session interval',
+                              child: isPomodoro
+                                  ? _buildPomodoroInfo()
+                                  : _buildTimeConfiguration(
+                                      duration: selectedDuration,
+                                      onTimeChanged: (newDuration) {
+                                        setModalState(() {
+                                          selectedDuration = newDuration;
+                                        });
+                                      },
+                                    ),
+                            ),
+
+                            // Mode Switch
+                            _buildSectionCard(
+                              title: 'Mode',
+                              child: SwitchListTile(
+                                title: Text('Pomodoro Mode', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
+                                subtitle: const Text('25 min work, 5 min break cycles. Turn off for custom timing.'),
+                                value: isPomodoro,
+                                onChanged: (value) {
                                   setModalState(() {
-                                    selectedDuration = newDuration;
+                                    isPomodoro = value;
+                                    if (value) {
+                                      selectedDuration = const Duration(minutes: 25);
+                                    }
                                   });
                                 },
+                                activeColor: Colors.blueAccent,
                               ),
-                      ),
+                            ),
 
-                      // Mode Switch
-                      _buildSectionCard(
-                        title: 'Mode',
-                        child: SwitchListTile(
-                          title: Text('Pomodoro Mode', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
-                          subtitle: const Text('Or follow the Pomodoro method (25 min work, 5 min break cycles).'),
-                          value: isPomodoro,
-                          onChanged: (value) {
-                            setModalState(() {
-                              isPomodoro = value;
-                              selectedDuration = Duration(minutes: value ? 25 : 30);
-                            });
-                          },
-                          activeColor: Colors.blueAccent,
-                        ),
-                      ),
-
-                      // App Blocker
-                      _buildSectionCard(
-                        title: 'Block Apps',
-                        child: Column(
+                            // App Blocker
+                            _buildSectionCard(
+                              title: 'Block Distracting Apps',
+                              subtitle: 'Critical system apps are automatically excluded for your safety',
+                              child: Column(
                                 children: [
                                   TextField(
                                     controller: _searchController,
                                     onChanged: filterApps,
                                     decoration: InputDecoration(
                                       hintText: 'Search apps...',
-                                      prefixIcon: Icon(Icons.search),
+                                      prefixIcon: const Icon(Icons.search),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: BorderSide.none,
@@ -215,56 +341,74 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 10),
-                                  _buildAppList(
-                                    installedApps: _filteredApps,
-                                    selectedApps: selectedApps,
-                                    onAppSelected: (packageName, isSelected) {
-                                      setModalState(() {
-                                        if (isSelected) {
-                                          selectedApps.add(packageName);
-                                        } else {
-                                          selectedApps.remove(packageName);
-                                        }
-                                      });
-                                    },
-                                  ),
+                                  _filteredApps.isEmpty
+                                      ? _buildEmptyState()
+                                      : _buildAppList(
+                                          installedApps: _filteredApps,
+                                          selectedApps: selectedApps,
+                                          onAppSelected: (packageName, isSelected) {
+                                            setModalState(() {
+                                              if (isSelected) {
+                                                selectedApps.add(packageName);
+                                              } else {
+                                                selectedApps.remove(packageName);
+                                              }
+                                            });
+                                          },
+                                        ),
                                 ],
                               ),
-                      ),
-
-                      // Start Button
-                      Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: ElevatedButton(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            setState(() {
-                              _selectedAppsToBlock = selectedApps;
-                            });
-                            widget.focusMode.start(
-                              selectedDuration,
-                              appsToBlock: _selectedAppsToBlock,
-                              isPomodoro: isPomodoro,
-                            );
-                          },
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blueAccent,
-                            minimumSize: const Size(double.infinity, 50),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
                             ),
-                          ),
-                          child: Text(
-                            'Start Focusing',
-                            style: GoogleFonts.playfairDisplay(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white),
-                          ),
+
+                            const SizedBox(height: 20),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+
+                    // Start Button
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.1),
+                            blurRadius: 10,
+                            offset: const Offset(0, -5),
+                          ),
+                        ],
+                      ),
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          setState(() {
+                            _selectedAppsToBlock = selectedApps;
+                          });
+                          widget.focusMode.start(
+                            selectedDuration,
+                            appsToBlock: _selectedAppsToBlock,
+                            isPomodoro: isPomodoro,
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blueAccent,
+                          minimumSize: const Size(double.infinity, 50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: Text(
+                          'Start Focusing',
+                          style: GoogleFonts.playfairDisplay(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             );
@@ -333,7 +477,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Configure your session and block distractions to get in the zone.',
+                  'Block distracting apps while keeping essential services available.',
                   textAlign: TextAlign.center,
                   style: GoogleFonts.playfairDisplay(fontSize: 16, color: Colors.black54),
                 ),
@@ -449,7 +593,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     );
   }
 
-  Widget _buildSectionCard({required String title, required Widget child, bool expandChild = false}) {
+  Widget _buildSectionCard({required String title, String? subtitle, required Widget child}) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(16),
@@ -471,10 +615,20 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
             style: GoogleFonts.playfairDisplay(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.black54),
+                color: Colors.black87),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              subtitle,
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.grey,
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
-          if (expandChild) Expanded(child: child) else child,
+          child,
         ],
       ),
     );
@@ -516,15 +670,16 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     required List<String> selectedApps,
     required Function(String, bool) onAppSelected,
   }) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
+    return SizedBox(
+      height: 300,
       child: ListView.builder(
-        shrinkWrap: true, // <-- FIX: Allow list to size itself within the scroll view
-        physics: const NeverScrollableScrollPhysics(), // <-- FIX: Delegate scrolling to parent
+        shrinkWrap: true,
+        physics: const AlwaysScrollableScrollPhysics(),
         itemCount: installedApps.length,
         itemBuilder: (context, index) {
           final app = installedApps[index];
           final isSelected = selectedApps.contains(app.packageName);
+          
           return CheckboxListTile(
             value: isSelected,
             onChanged: (value) {
@@ -532,7 +687,11 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                 onAppSelected(app.packageName, value);
               }
             },
-            title: Text(app.appName, style: const TextStyle(fontWeight: FontWeight.w500)),
+            title: Text(
+              app.appName,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+              overflow: TextOverflow.ellipsis,
+            ),
             secondary: app is ApplicationWithIcon
                 ? Image.memory(app.icon, width: 40, height: 40)
                 : const CircleAvatar(child: Icon(Icons.apps)),
@@ -542,5 +701,32 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
       ),
     );
   }
-}
 
+  Widget _buildEmptyState() {
+    return Container(
+      height: 200,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.search_off, size: 50, color: Colors.grey),
+          const SizedBox(height: 16),
+          Text(
+            'No apps found',
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey,
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Try adjusting your search terms',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+}
