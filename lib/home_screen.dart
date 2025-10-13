@@ -271,10 +271,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             // MANAGE BLOCKED APPS - MOVED TO TOP
             _buildAppBlockerOption(
               context,
-              title: 'Manage Blocked Apps',
-              subtitle: 'Select which apps to block when App Blocker is active.',
-              icon: Icons.settings,
-              color: const Color(0xFF9C27B0),
+              title: 'App Blocker',
+              subtitle: 'Select apps to block and regain control of your time.',
+              icon: Icons.block,
+              color: const Color.fromARGB(255, 67, 65, 65),
               maxWidth: screenWidth - 120,
             ),
             const SizedBox(height: 24),
@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Set a daily limit to become more aware and disciplined with your time.',
+                            'Set a daily limit goal to become more aware and disciplined with your usage time.',
                             style: const TextStyle(
                               fontSize: 13,
                               color: Colors.black45,
@@ -350,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             _buildPomodoroButton(
               context,
               title: 'Pomodoro Focus Mode',
-              subtitle: '25 min focus + 5 min break ×4. Stay productive effortlessly.',
+              subtitle: 'Work in focused intervals with 5 minute breaks to maximize productivity.',
               icon: LucideIcons.clock9,
               color: const Color.fromARGB(255, 255, 99, 71),
               onPressed: _startFocusMode,
