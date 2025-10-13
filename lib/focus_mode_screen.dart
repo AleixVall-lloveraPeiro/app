@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'focus_mode.dart';
@@ -18,7 +19,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   List<Application> _installedApps = [];
   List<Application> _filteredApps = [];
   List<String> _selectedAppsToBlock = [];
-  bool _isLoadingApps = true;
+  final ValueNotifier<bool> _isLoadingAppsNotifier = ValueNotifier(true);
   final TextEditingController _searchController = TextEditingController();
 
   @override
@@ -30,6 +31,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _isLoadingAppsNotifier.dispose();
     super.dispose();
   }
 
@@ -49,8 +51,8 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
             .toList()
           ..sort((a, b) => a.appName.toLowerCase().compareTo(b.appName.toLowerCase()));
         _filteredApps = _installedApps;
-        _isLoadingApps = false;
       });
+      _isLoadingAppsNotifier.value = false;
     }
   }
 
@@ -59,6 +61,59 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     final minutes = twoDigits(duration.inMinutes.remainder(60));
     final seconds = twoDigits(duration.inSeconds.remainder(60));
     return '$minutes:$seconds';
+  }
+
+  void _showTimePicker({
+    required BuildContext context,
+    required Duration initialDuration,
+    required ValueChanged<Duration> onDurationChanged,
+  }) {
+    Duration tempDuration = initialDuration;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) {
+        return SizedBox(
+          height: 280,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        onDurationChanged(tempDuration);
+                        Navigator.pop(context);
+                      },
+                      child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: CupertinoTimerPicker(
+                  initialTimerDuration: initialDuration,
+                  mode: CupertinoTimerPickerMode.hm,
+                  onTimerDurationChanged: (Duration newDuration) {
+                    tempDuration = newDuration;
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _showConfigurationSheet() {
@@ -113,9 +168,9 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                         title: 'Choose your session interval',
                         child: isPomodoro
                             ? _buildPomodoroInfo()
-                            : _buildCustomTimeSlider(
+                            : _buildTimeConfiguration(
                                 duration: selectedDuration,
-                                onChanged: (newDuration) {
+                                onTimeChanged: (newDuration) {
                                   setModalState(() {
                                     selectedDuration = newDuration;
                                   });
@@ -143,9 +198,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                       // App Blocker
                       _buildSectionCard(
                         title: 'Block Apps',
-                        child: _isLoadingApps
-                            ? const Center(child: CircularProgressIndicator())
-                            : Column(
+                        child: Column(
                                 children: [
                                   TextField(
                                     controller: _searchController,
@@ -285,17 +338,54 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                   style: GoogleFonts.playfairDisplay(fontSize: 16, color: Colors.black54),
                 ),
                 const SizedBox(height: 24),
-                ElevatedButton.icon(
-                  onPressed: _showConfigurationSheet,
-                  icon: const Icon(Icons.settings, color: Colors.white),
-                  label: Text('Configure Session', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.blueAccent,
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: _isLoadingAppsNotifier,
+                  builder: (context, isLoading, child) {
+                    return isLoading
+                        ? ElevatedButton.icon(
+                            onPressed: null,
+                            icon: const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                              ),
+                            ),
+                            label: Text(
+                              'Loading Apps...',
+                              style: GoogleFonts.playfairDisplay(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.blueAccent.withOpacity(0.7),
+                              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          )
+                        : ElevatedButton.icon(
+                            onPressed: _showConfigurationSheet,
+                            icon: const Icon(Icons.settings, color: Colors.white),
+                            label: Text(
+                              'Configure Session',
+                              style: GoogleFonts.playfairDisplay(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.blueAccent,
+                              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          );
+                  },
                 ),
               ],
             ),
@@ -398,25 +488,26 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
     );
   }
 
-  Widget _buildCustomTimeSlider({required Duration duration, required ValueChanged<Duration> onChanged}) {
-    return Column(
-      children: [
-        Text(
-          '${duration.inMinutes} minutes',
-          style: GoogleFonts.robotoMono(fontSize: 20, fontWeight: FontWeight.bold),
+  Widget _buildTimeConfiguration({
+    required Duration duration,
+    required ValueChanged<Duration> onTimeChanged,
+  }) {
+    String formattedDuration = '${duration.inHours}H ${duration.inMinutes.remainder(60)}min';
+    return ListTile(
+      title: Text(
+        formattedDuration,
+        style: GoogleFonts.robotoMono(
+          fontSize: 24,
+          fontWeight: FontWeight.bold,
+          color: Colors.blueAccent,
         ),
-        Slider(
-          value: duration.inMinutes.toDouble(),
-          min: 5,
-          max: 120,
-          divisions: 23,
-          label: '${duration.inMinutes} min',
-          onChanged: (value) {
-            onChanged(Duration(minutes: value.round()));
-          },
-          activeColor: Colors.blueAccent,
-        ),
-      ],
+      ),
+      trailing: const Icon(Icons.edit, color: Colors.grey),
+      onTap: () => _showTimePicker(
+        context: context,
+        initialDuration: duration,
+        onDurationChanged: onTimeChanged,
+      ),
     );
   }
 
