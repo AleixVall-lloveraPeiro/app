@@ -25,6 +25,7 @@ class DailyUsageGoalManager {
 
   Duration _dailyLimit = const Duration(hours: 2);
   Duration _currentUsage = Duration.zero;
+  DateTime _lastSystemUpdate = DateTime.now();
 
   bool _halfwayNotified = false;
   bool _fifteenLeftNotified = false;
@@ -38,22 +39,22 @@ class DailyUsageGoalManager {
   Stream<Duration> get usageStream => _usageStreamController.stream;
   Duration get currentUsage => _currentUsage;
   Duration get dailyLimit => _dailyLimit;
+  DateTime get lastSystemUpdate => _lastSystemUpdate;
 
   /// The single entry point to initialize the manager.
-  /// Ensures that daily usage is reset and streaks are calculated if it's a new day.
   Future<void> initialize() async {
     if (_isInitialized) return;
 
     await _initializeNotifications();
     await _loadDailyLimit();
 
-    // Crucial Step: Check if the day has changed and perform reset/streak logic BEFORE any usage is fetched.
+    // Check if the day has changed and perform reset/streak logic
     await _checkAndResetDailyUsageIfNeeded();
 
-    // Now, with a clean state for the day, fetch the current usage.
+    // Fetch current usage
     await _updateCurrentUsage();
 
-    // Start background listeners.
+    // Start background listeners
     _listenToScreenEvents();
     _startUsageTimer();
 
@@ -128,12 +129,33 @@ class DailyUsageGoalManager {
 
       if (_currentUsage != newUsage) {
         _currentUsage = newUsage;
+        _lastSystemUpdate = now;
         await _saveCachedUsage();
         _usageStreamController.add(_currentUsage);
         _handleNotifications();
       }
+      
+      // Check for day change on every usage update
+      await _checkForDayChange();
+      
     } catch (e) {
       debugPrint('Error updating usage: $e');
+    }
+  }
+
+  /// Checks if the day has changed and triggers reset if needed
+  Future<void> _checkForDayChange() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+    final lastResetStr = prefs.getString(SharedPreferencesKeys.lastResetDate);
+
+    DateTime? lastResetDate;
+    if (lastResetStr != null) {
+      lastResetDate = DateTime.tryParse(lastResetStr);
+    }
+
+    if (lastResetDate == null || !isSameCalendarDay(now, lastResetDate)) {
+      await _performDailyResetAndUpdateStreak(prefs, now, lastResetDate);
     }
   }
 
@@ -156,7 +178,8 @@ class DailyUsageGoalManager {
 
   void _startUsageTimer() {
     _usageTimer?.cancel();
-    _usageTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+    // Update every second for real-time feel
+    _usageTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       _updateCurrentUsage();
     });
   }
@@ -201,15 +224,56 @@ class DailyUsageGoalManager {
   }
 
   void _handleNotifications() {
-    // Notification logic remains the same...
+    final timeLeft = _dailyLimit - _currentUsage;
+    
+    if (!_halfwayNotified && _currentUsage >= _dailyLimit ~/ 2) {
+      _halfwayNotified = true;
+      _sendNotification(1, 'Halfway There!', 'You\'ve used half of your daily screen time limit.');
+    }
+    
+    if (!_fifteenLeftNotified && timeLeft <= const Duration(minutes: 15) && timeLeft > const Duration(minutes: 5)) {
+      _fifteenLeftNotified = true;
+      _sendNotification(2, '15 Minutes Left', 'You have 15 minutes remaining in your daily screen time.');
+    }
+    
+    if (!_fiveLeftNotified && timeLeft <= const Duration(minutes: 5) && timeLeft > Duration.zero) {
+      _fiveLeftNotified = true;
+      _sendNotification(3, '5 Minutes Left', 'You have 5 minutes remaining in your daily screen time.');
+    }
+    
+    if (!_limitReachedNotified && _currentUsage >= _dailyLimit) {
+      _limitReachedNotified = true;
+      _sendNotification(4, 'Limit Reached', 'You\'ve reached your daily screen time limit.');
+    }
   }
 
   Future<void> _initializeNotifications() async {
-    // Notification initialization remains the same...
+    const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const DarwinInitializationSettings iosSettings = DarwinInitializationSettings();
+    const InitializationSettings settings = InitializationSettings(android: androidSettings, iOS: iosSettings);
+    
+    await _notificationsPlugin.initialize(settings);
   }
 
   Future<void> _sendNotification(int id, String title, String body) async {
-    // Notification sending remains the same...
+    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'daily_usage_channel',
+      'Daily Usage Notifications',
+      channelDescription: 'Notifications for daily screen time usage',
+      importance: Importance.high,
+      priority: Priority.high,
+    );
+    
+    const DarwinNotificationDetails iosDetails = DarwinNotificationDetails();
+    const NotificationDetails details = NotificationDetails(android: androidDetails, iOS: iosDetails);
+    
+    await _notificationsPlugin.show(id, title, body, details);
+  }
+
+  void dispose() {
+    _usageTimer?.cancel();
+    _screenSubscription?.cancel();
+    _usageStreamController.close();
   }
 }
 
@@ -230,45 +294,54 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
   int _maxStreak = 0;
   StreamSubscription<Duration>? _usageSubscription;
   bool _isLoading = true;
+  
+  // Real-time counting variables
+  Timer? _uiTimer;
+  Duration _displayUsage = Duration.zero;
+  DateTime _lastSystemUpdate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
     _initializeAndLoadData();
+    _startRealTimeCounter();
   }
 
   @override
   void dispose() {
     _usageSubscription?.cancel();
+    _uiTimer?.cancel();
     super.dispose();
   }
 
-  /// A single, reliable function to initialize the manager and load all data for the UI.
+  /// Start a timer that makes the display count up in real-time
+  void _startRealTimeCounter() {
+    _uiTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() {
+          // Add one second to the display usage for real-time counting
+          _displayUsage = _displayUsage + const Duration(seconds: 1);
+        });
+      }
+    });
+  }
+
+  /// Initialize the manager and load all data for the UI
   Future<void> _initializeAndLoadData() async {
     setState(() { _isLoading = true; });
 
     try {
-      // Wait for the manager to complete its setup, including any daily resets or streak calculations.
       await _manager.initialize();
+      await _refreshAllData();
 
-      // Once initialized, fetch the definitive, up-to-date data.
-      final currentStreak = await _manager.getCurrentStreak();
-      final maxStreak = await _manager.getMaxStreak();
-      
-      if (mounted) {
-        setState(() {
-          _currentUsage = _manager.currentUsage;
-          _dailyLimit = _manager.dailyLimit;
-          _currentStreak = currentStreak;
-          _maxStreak = maxStreak;
-          _isLoading = false; // Data is ready, hide spinner.
-        });
-      }
-
-      // Listen for real-time updates to the usage for the rest of the session.
+      // Listen for real-time usage updates from the manager
       _usageSubscription = _manager.usageStream.listen((usage) {
         if (mounted) {
-          setState(() { _currentUsage = usage; });
+          setState(() { 
+            _currentUsage = usage;
+            _displayUsage = usage; // Reset display to actual system usage
+            _lastSystemUpdate = DateTime.now();
+          });
         }
       });
 
@@ -282,8 +355,26 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
     }
   }
 
+  /// Refresh all data including streaks
+  Future<void> _refreshAllData() async {
+    final currentStreak = await _manager.getCurrentStreak();
+    final maxStreak = await _manager.getMaxStreak();
+    
+    if (mounted) {
+      setState(() {
+        _currentUsage = _manager.currentUsage;
+        _displayUsage = _manager.currentUsage;
+        _dailyLimit = _manager.dailyLimit;
+        _currentStreak = currentStreak;
+        _maxStreak = maxStreak;
+        _lastSystemUpdate = _manager.lastSystemUpdate;
+        _isLoading = false;
+      });
+    }
+  }
+
   void _openTimePicker() {
-    Duration tempDuration = _dailyLimit; // Temporary variable to hold the selected duration.
+    Duration tempDuration = _dailyLimit;
 
     showModalBottomSheet(
       context: context,
@@ -293,7 +384,7 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
       ),
       builder: (_) {
         return SizedBox(
-          height: 280, // Increased height to accommodate the save button
+          height: 280,
           child: Column(
             children: [
               Padding(
@@ -307,7 +398,6 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
                     ),
                     TextButton(
                       onPressed: () {
-                        // On Save, update the manager and the UI, then close the sheet.
                         _manager.updateDailyLimit(tempDuration);
                         setState(() {
                           _dailyLimit = tempDuration;
@@ -324,7 +414,6 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
                   initialTimerDuration: _dailyLimit,
                   mode: CupertinoTimerPickerMode.hm,
                   onTimerDurationChanged: (Duration newDuration) {
-                    // Only update the temporary variable, not the actual state.
                     tempDuration = newDuration;
                   },
                 ),
@@ -339,12 +428,26 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
   String _formatDuration(Duration d) {
     final h = d.inHours;
     final m = d.inMinutes.remainder(60);
-    return '${h}H ${m}min';
+    final s = d.inSeconds.remainder(60);
+    
+    // Show seconds in real-time for a live feel
+    return '${h}h ${m}m ${s}s';
+  }
+
+  String _formatDurationShort(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60);
+    if (h > 0) {
+      return '${h}H ${m}min';
+    }
+    return '${m}min';
   }
 
   @override
   Widget build(BuildContext context) {
-    final double percent = _dailyLimit.inSeconds > 0 ? min(_currentUsage.inSeconds / _dailyLimit.inSeconds, 1.0) : 0.0;
+    final double percent = _dailyLimit.inSeconds > 0 ? min(_displayUsage.inSeconds / _dailyLimit.inSeconds, 1.0) : 0.0;
+    final Duration timeLeft = _dailyLimit - _displayUsage;
+    final bool isOverLimit = _displayUsage > _dailyLimit;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFDFDFD),
@@ -361,76 +464,124 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
         elevation: 0.5,
         centerTitle: true,
       ),
-      body: Center(
+      body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 40),
+          padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16),
           child: _isLoading
-              ? const CircularProgressIndicator()
-              : Column(
+              ? const Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _buildStreakCard('Current Streak', _currentStreak),
-                        _buildStreakCard('Max Streak', _maxStreak),
-                      ],
-                    ),
-                    const SizedBox(height: 30),
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox(
-                          width: 220,
-                          height: 220,
-                          child: CircularProgressIndicator(
-                            value: percent,
-                            strokeWidth: 14,
-                            backgroundColor: Colors.blue.shade100,
-                            valueColor: const AlwaysStoppedAnimation<Color>(Colors.blueAccent),
-                            strokeCap: StrokeCap.round,
-                          ),
-                        ),
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text('Loading usage data...'),
+                  ],
+                )
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 20),
+
+                      // Streak cards
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStreakCard('Current Streak', _currentStreak),
+                          _buildStreakCard('Max Streak', _maxStreak),
+                        ],
+                      ),
+                      const SizedBox(height: 30),
+                      
+                      // Progress circle - Updates every second in real-time
+                      Container(
+                        height: 240,
+                        child: Stack(
+                          alignment: Alignment.center,
                           children: [
-                            Text(
-                              _formatDuration(_currentUsage), 
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 32, 
-                                fontWeight: FontWeight.bold, 
-                                color: Colors.blueAccent
-                              )
+                            SizedBox(
+                              width: 200,
+                              height: 200,
+                              child: CircularProgressIndicator(
+                                value: percent,
+                                strokeWidth: 14,
+                                backgroundColor: Colors.blue.shade100,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isOverLimit ? Colors.redAccent : Colors.blueAccent
+                                ),
+                                strokeCap: StrokeCap.round,
+                              ),
                             ),
-                            Text(
-                              'of ${_formatDuration(_dailyLimit)}', 
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 14, 
-                                color: Colors.black54
-                              )
+                            Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // This updates EVERY SECOND showing real-time counting
+                                Text(
+                                  _formatDuration(_displayUsage), 
+                                  style: GoogleFonts.playfairDisplay(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold, 
+                                    color: isOverLimit ? Colors.redAccent : Colors.blueAccent
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                Text(
+                                  'of ${_formatDurationShort(_dailyLimit)}', 
+                                  style: GoogleFonts.playfairDisplay(
+                                    fontSize: 12,
+                                    color: Colors.black54
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isOverLimit ? Colors.red.shade50 : Colors.green.shade50,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    isOverLimit 
+                                        ? 'Over by ${_formatDurationShort(_displayUsage - _dailyLimit)}'
+                                        : '${_formatDurationShort(timeLeft)} left',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isOverLimit ? Colors.red : Colors.green,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 40),
-                    ElevatedButton(
-                      onPressed: _openTimePicker,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.blueAccent, 
-                        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14), 
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
                       ),
-                      child: Text(
-                        'Set Daily Limit', 
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 18, 
-                          fontWeight: FontWeight.w600, 
-                          color: Colors.white
-                        )
+                      
+                      // Set Daily Limit Button
+                      const SizedBox(height: 30),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: _openTimePicker,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.blueAccent, 
+                            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16), 
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+                          ),
+                          child: Text(
+                            'Set Daily Limit', 
+                            style: GoogleFonts.playfairDisplay(
+                              fontSize: 18, 
+                              fontWeight: FontWeight.w600, 
+                              color: Colors.white
+                            )
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      
+                      const SizedBox(height: 20),
+                    ],
+                  ),
                 ),
         ),
       ),
@@ -438,25 +589,39 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
   }
 
   Widget _buildStreakCard(String title, int value) {
-    return Column(
-      children: [
-        Text(
-          title,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 14,
-            color: Colors.black54,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          '$value days',
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: Colors.blueAccent,
+        ],
+      ),
+      child: Column(
+        children: [
+          Text(
+            title,
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 14,
+              color: Colors.black54,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            '$value days',
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.blueAccent,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
