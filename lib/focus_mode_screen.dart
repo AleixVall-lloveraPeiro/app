@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'focus_mode.dart';
 import 'package:device_apps/device_apps.dart';
-import 'dart:typed_data';
 import 'package:lucide_icons/lucide_icons.dart';
 
 class FocusModeScreen extends StatefulWidget {

@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:flutter_foreground_task/models/foreground_task_event_action.dart';
 import 'home_screen.dart';
-import 'daily_usage_goal.dart'; // Import DailyUsageGoalManager
 import 'inspirational_blocking_overlay.dart';
 import 'package:app/utils/constants.dart'; // Import SharedPreferencesKeys
 
