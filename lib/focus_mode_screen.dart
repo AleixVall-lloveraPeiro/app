@@ -845,7 +845,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
         ),
         SizedBox(height: 40),
         ElevatedButton.icon(
-          onPressed: () => widget.focusMode.stop(),
+          onPressed: _showStopConfirmationDialog,
           icon: Icon(Icons.stop, color: Colors.white),
           label: Text('Stop Session', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: Colors.white)),
           style: ElevatedButton.styleFrom(
@@ -855,6 +855,50 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showStopConfirmationDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
+            SizedBox(width: 12),
+            Text(
+              'Are you sure?',
+              style: GoogleFonts.playfairDisplay(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Stopping the session will unblock all apps and end your focus period early.',
+          style: TextStyle(fontSize: 16, color: Colors.grey.shade700),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(
+              'CANCEL',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop();
+              widget.focusMode.stop();
+            },
+            child: Text(
+              'STOP SESSION',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.redAccent),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
