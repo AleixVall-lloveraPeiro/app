@@ -160,7 +160,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                   SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'You focused for 2 hours with strategic breaks!',
+                      'You focused deeply with strategic breaks!',
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.orange.shade800,
