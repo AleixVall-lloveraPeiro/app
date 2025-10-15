@@ -112,6 +112,77 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   void initState() {
     super.initState();
     _loadInstalledApps();
+    
+    // Add listener to handle Pomodoro completion
+    widget.focusMode.onPomodoroCompleted = _onPomodoroCompleted;
+  }
+
+  void _onPomodoroCompleted() {
+    _showCompletionDialog();
+  }
+
+  void _showCompletionDialog() {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(Icons.celebration, color: Colors.orangeAccent),
+            SizedBox(width: 12),
+            Text(
+              'Session Complete!',
+              style: GoogleFonts.playfairDisplay(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '🎉 Amazing! You completed all 4 Pomodoro cycles.',
+              style: TextStyle(fontSize: 16, color: Colors.grey.shade700),
+            ),
+            SizedBox(height: 16),
+            Container(
+              padding: EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.timer, size: 16, color: Colors.orange.shade700),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'You focused for 2 hours with strategic breaks!',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.orange.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'FINISH',
+              style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orangeAccent),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -440,10 +511,9 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                           children: [
                             // Time Configuration
                             _buildSectionCard(
-                              title: 'Choose your session interval',
-                              child: isPomodoro
-                                  ? _buildPomodoroInfo()
-                                  : _buildTimeConfiguration(
+                              title: isPomodoro ? 'Set Work Interval' : 'Set Session Duration',
+                              subtitle: isPomodoro ? 'Recommended: 25-50 minutes' : null,
+                              child: _buildTimeConfiguration(
                                       duration: selectedDuration,
                                       onTimeChanged: (newDuration) {
                                         setModalState(() {
@@ -458,14 +528,11 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                               title: 'Mode',
                               child: SwitchListTile(
                                 title: Text('Pomodoro Mode', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
-                                subtitle: const Text('25 min work, 5 min break cycles. Turn off for custom timing.'),
+                                subtitle: const Text('Work in focused intervals with short breaks.'),
                                 value: isPomodoro,
                                 onChanged: (value) {
                                   setModalState(() {
                                     isPomodoro = value;
-                                    if (value) {
-                                      selectedDuration = const Duration(minutes: 25);
-                                    }
                                   });
                                 },
                                 activeColor: Colors.blueAccent,
@@ -518,7 +585,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                       ),
                     ),
 
-                    // Start Button
+                    // Start Button - FIXED VERSION
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(16.0),
@@ -538,11 +605,25 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                           setState(() {
                             _selectedAppsToBlock = selectedApps;
                           });
-                          widget.focusMode.start(
-                            selectedDuration,
-                            appsToBlock: _selectedAppsToBlock,
-                            isPomodoro: isPomodoro,
-                          );
+                          
+                          // CRITICAL FIX: Pass the correct parameters for custom intervals
+                          if (isPomodoro) {
+                            // For Pomodoro mode, use the selected duration for work sessions
+                            print('🎯 Starting Pomodoro with custom work duration: ${selectedDuration.inMinutes} minutes');
+                            widget.focusMode.start(
+                              selectedDuration, // This becomes the work duration
+                              appsToBlock: selectedApps,
+                              isPomodoro: true,
+                            );
+                          } else {
+                            // For standard timer, just use the duration as-is
+                            print('⏰ Starting standard timer: ${selectedDuration.inMinutes} minutes');
+                            widget.focusMode.start(
+                              selectedDuration,
+                              appsToBlock: selectedApps,
+                              isPomodoro: false,
+                            );
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.blueAccent,
@@ -705,47 +786,72 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
         ValueListenableBuilder<bool>(
           valueListenable: widget.focusMode.isWorking,
           builder: (context, isWorking, child) {
-            return Text(
-              isWorking ? 'Work Time' : 'Break Time',
-              style: GoogleFonts.playfairDisplay(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  color: isWorking ? Colors.blueAccent : Colors.green),
+            return Column(
+              children: [
+                Text(
+                  isWorking ? 'WORK TIME' : 'BREAK TIME',
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    color: isWorking ? Colors.blueAccent : Colors.green,
+                  ),
+                ),
+                SizedBox(height: 8),
+                Text(
+                  isWorking ? 'Stay focused!' : 'Time to relax!',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: isWorking ? Colors.blueAccent.withOpacity(0.7) : Colors.green.withOpacity(0.7),
+                  ),
+                ),
+              ],
             );
           },
         ),
+        SizedBox(height: 20),
         ValueListenableBuilder<Duration>(
           valueListenable: widget.focusMode.timeLeft,
           builder: (context, timeLeft, child) {
             return Text(
               _formatDuration(timeLeft),
               style: GoogleFonts.robotoMono(
-                  fontSize: 72,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87),
+                fontSize: 72,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
             );
           },
         ),
+        SizedBox(height: 20),
         ValueListenableBuilder<int>(
           valueListenable: widget.focusMode.completedCycles,
           builder: (context, completedCycles, child) {
-            return Text(
-              'Completed Cycles: $completedCycles',
-              style: GoogleFonts.playfairDisplay(fontSize: 18, color: Colors.black54),
+            return Container(
+              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.blueAccent.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Completed Cycles: $completedCycles/4',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  color: Colors.blueAccent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             );
           },
         ),
-        const SizedBox(height: 40),
+        SizedBox(height: 40),
         ElevatedButton.icon(
           onPressed: () => widget.focusMode.stop(),
-          icon: const Icon(Icons.stop, color: Colors.white),
+          icon: Icon(Icons.stop, color: Colors.white),
           label: Text('Stop Session', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: Colors.white)),
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.redAccent,
-            padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+            padding: EdgeInsets.symmetric(horizontal: 40, vertical: 15),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ],
@@ -790,14 +896,6 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
           child,
         ],
       ),
-    );
-  }
-
-  Widget _buildPomodoroInfo() {
-    return const ListTile(
-      leading: Icon(LucideIcons.brain, color: Colors.blueAccent),
-      title: Text('Standard Pomodoro'),
-      subtitle: Text('25 min work, 5 min break'),
     );
   }
 
