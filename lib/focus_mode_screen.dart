@@ -780,83 +780,109 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
   }
 
   Widget _buildTimerUI() {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ValueListenableBuilder<bool>(
-          valueListenable: widget.focusMode.isWorking,
-          builder: (context, isWorking, child) {
-            return Column(
-              children: [
-                Text(
-                  isWorking ? 'WORK TIME' : 'BREAK TIME',
-                  style: GoogleFonts.playfairDisplay(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w700,
-                    color: isWorking ? Colors.blueAccent : Colors.green,
-                  ),
+  return Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      ValueListenableBuilder<bool>(
+        valueListenable: widget.focusMode.isWorking,
+        builder: (context, isWorking, child) {
+          return Column(
+            children: [
+              Text(
+                isWorking ? 'WORK TIME' : 'BREAK TIME',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w700,
+                  color: isWorking ? Colors.blueAccent : Colors.green,
                 ),
-                SizedBox(height: 8),
-                Text(
-                  isWorking ? 'Stay focused!' : 'Time to relax!',
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: isWorking ? Colors.blueAccent.withOpacity(0.7) : Colors.green.withOpacity(0.7),
+              ),
+              SizedBox(height: 8),
+              Text(
+                isWorking ? 'Apps are blocked - Stay focused!' : 'Apps are unlocked - Time to relax!',
+                style: TextStyle(
+                  fontSize: 16,
+                  color: isWorking ? Colors.blueAccent.withOpacity(0.7) : Colors.green.withOpacity(0.7),
+                ),
+              ),
+              SizedBox(height: 8),
+              if (!isWorking) ...[
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.lock_open, size: 16, color: Colors.green),
+                      SizedBox(width: 8),
+                      Text(
+                        'You can now access blocked apps',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.green,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            );
-          },
-        ),
-        SizedBox(height: 20),
-        ValueListenableBuilder<Duration>(
-          valueListenable: widget.focusMode.timeLeft,
-          builder: (context, timeLeft, child) {
-            return Text(
-              _formatDuration(timeLeft),
-              style: GoogleFonts.robotoMono(
-                fontSize: 72,
-                fontWeight: FontWeight.bold,
-                color: Colors.black87,
+            ],
+          );
+        },
+      ),
+      // ... rest of your existing timer UI code
+      SizedBox(height: 20),
+      ValueListenableBuilder<Duration>(
+        valueListenable: widget.focusMode.timeLeft,
+        builder: (context, timeLeft, child) {
+          return Text(
+            _formatDuration(timeLeft),
+            style: GoogleFonts.robotoMono(
+              fontSize: 72,
+              fontWeight: FontWeight.bold,
+              color: Colors.black87,
+            ),
+          );
+        },
+      ),
+      SizedBox(height: 20),
+      ValueListenableBuilder<int>(
+        valueListenable: widget.focusMode.completedCycles,
+        builder: (context, completedCycles, child) {
+          return Container(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.blueAccent.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(
+              'Completed Cycles: $completedCycles/4',
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 16,
+                color: Colors.blueAccent,
+                fontWeight: FontWeight.w600,
               ),
-            );
-          },
+            ),
+          );
+        },
+      ),
+      SizedBox(height: 40),
+      ElevatedButton.icon(
+        onPressed: () => widget.focusMode.stop(),
+        icon: Icon(Icons.stop, color: Colors.white),
+        label: Text('Stop Session', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: Colors.white)),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.redAccent,
+          padding: EdgeInsets.symmetric(horizontal: 40, vertical: 15),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        SizedBox(height: 20),
-        ValueListenableBuilder<int>(
-          valueListenable: widget.focusMode.completedCycles,
-          builder: (context, completedCycles, child) {
-            return Container(
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.blueAccent.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                'Completed Cycles: $completedCycles/4',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 16,
-                  color: Colors.blueAccent,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            );
-          },
-        ),
-        SizedBox(height: 40),
-        ElevatedButton.icon(
-          onPressed: () => widget.focusMode.stop(),
-          icon: Icon(Icons.stop, color: Colors.white),
-          label: Text('Stop Session', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, color: Colors.white)),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.redAccent,
-            padding: EdgeInsets.symmetric(horizontal: 40, vertical: 15),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
-      ],
-    );
-  }
+      ),
+    ],
+  );
+}
 
   Widget _buildSectionCard({required String title, String? subtitle, required Widget child}) {
     return Container(
