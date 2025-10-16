@@ -28,7 +28,7 @@ class FocusMode {
       workDuration = duration;
     }
 
-    // Enable app blocking when starting (for work sessions)
+    // **UPDATED: Use backend validation before enabling blocking**
     _enableAppBlocking();
 
     isRunning.value = true;
@@ -56,7 +56,7 @@ class FocusMode {
     isWorking.value = true;
     timeLeft.value = workDuration;
     
-    // Enable app blocking for work sessions
+    // **UPDATED: Enable app blocking for work sessions with validation**
     _enableAppBlocking();
     
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -114,15 +114,21 @@ class FocusMode {
     });
   }
 
-  // New method to enable app blocking
+  // **UPDATED: Enhanced app blocking with backend validation**
   void _enableAppBlocking() {
-    print('🔒 Enabling app blocking for ${_appsToBlock.length} apps');
-    for (var appPackageName in _appsToBlock) {
+    // **NEW: Filter apps using backend validation before blocking**
+    final blockableApps = _appsToBlock.where((appPackageName) => 
+        _appBlocker.canBlockApp(appPackageName)
+    ).toList();
+    
+    print('🔒 Enabling app blocking for ${blockableApps.length} blockable apps (${_appsToBlock.length - blockableApps.length} were protected)');
+    
+    for (var appPackageName in blockableApps) {
       _appBlocker.forceBlockApp(appPackageName);
     }
   }
 
-  // New method to disable app blocking (for breaks)
+  // **UPDATED: Enhanced app unblocking**
   void _disableAppBlocking() {
     print('🔓 Disabling app blocking for break time');
     for (var appPackageName in _appsToBlock) {
@@ -142,6 +148,16 @@ class FocusMode {
     for (var appPackageName in _appsToBlock) {
       _appBlocker.forceUnblockApp(appPackageName);
     }
+  }
+
+  // **NEW: Get list of actually blocked apps (for debugging/UI)**
+  List<String> getActuallyBlockedApps() {
+    return _appsToBlock.where((app) => _appBlocker.canBlockApp(app)).toList();
+  }
+
+  // **NEW: Get list of protected apps that couldn't be blocked**
+  List<String> getProtectedApps() {
+    return _appsToBlock.where((app) => !_appBlocker.canBlockApp(app)).toList();
   }
 
   void dispose() {

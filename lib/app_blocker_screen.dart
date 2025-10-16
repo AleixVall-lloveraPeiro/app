@@ -59,13 +59,16 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
       onlyAppsWithLaunchIntent: true,
     );
     
+    // **NEW: Filter out unblockable apps using the backend logic**
+    final blockableApps = apps.where((app) => 
+        app.appName != "Sumaia" &&
+        app.enabled &&
+        _appBlocker.canBlockApp(app.packageName) &&
+        !_appBlocker.isAppNameUnblockable(app.appName)
+    ).toList();
+    
     setState(() {
-      _installedApps = apps
-          .where((app) => 
-              app.appName != "Sumaia" &&
-              app.enabled
-          )
-          .toList()
+      _installedApps = blockableApps
         ..sort((a, b) => a.appName.compareTo(b.appName));
       _filteredApps = _installedApps;
     });
@@ -93,12 +96,15 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
       }
     }
 
-    // Add new apps
+    // Add new apps (with backend validation)
     for (final packageName in _selectedApps) {
       if (!currentBlocked.contains(packageName)) {
         await _appBlocker.addBlockedApp(packageName);
       }
     }
+
+    // **NEW: Validate blocked apps to ensure no unblockable apps slipped through**
+    await _appBlocker.validateBlockedApps();
     
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -146,7 +152,10 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
     );
   }
 
+  // **UPDATED: Enhanced info dialog with backend integration details**
   void _showInfoDialog() {
+    final unblockablePatterns = _appBlocker.getUnblockablePatterns();
+    
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -176,20 +185,20 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
               
               _buildInfoItem(
                 number: '1',
+                title: 'Smart App Filtering',
+                description: 'Critical system apps (Phone, Messages, Settings, etc.) are automatically protected and cannot be blocked for your safety.',
+              ),
+              
+              _buildInfoItem(
+                number: '2',
                 title: 'Real-Time Blocking',
                 description: 'When you try to open a blocked app, you\'ll be immediately redirected back to Sumaia.',
               ),
               
               _buildInfoItem(
-                number: '2',
-                title: 'Easy Toggle Control',
-                description: 'Turn the blocker ON/OFF anytime using the main switch. Your selected apps are saved for future sessions.',
-              ),
-              
-              _buildInfoItem(
                 number: '3',
-                title: 'Safe System Protection',
-                description: 'Critical system apps (Phone, Messages, Settings) are automatically protected and cannot be blocked for your safety.',
+                title: 'Enhanced Security',
+                description: 'Backend validation ensures essential apps are never blocked, even if accidentally selected.',
               ),
               
               const SizedBox(height: 16),
@@ -204,10 +213,10 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.lightbulb_outline, size: 16, color: Colors.blue.shade700),
+                        Icon(Icons.security, size: 16, color: Colors.blue.shade700),
                         const SizedBox(width: 8),
                         Text(
-                          'Quick Tips:',
+                          'Protected Apps:',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             color: Colors.blue.shade800,
@@ -217,12 +226,37 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      '• Block social media, games, and entertainment apps\n• Keep essential apps like maps and banking accessible\n• Toggle off anytime you need full app access\n• Combine with Focus Mode for maximum productivity',
+                      '• Phone, Messages, Contacts\n• Settings & System apps\n• Emergency & Security apps\n• This app (Sumaia)\n• Carrier & Device management',
                       style: TextStyle(fontSize: 12, color: Colors.blue.shade700),
                     ),
                   ],
                 ),
               ),
+              
+              // **NEW: Debug information (optional - can be removed in production)**
+              if (_isLoading == false) ...[
+                const SizedBox(height: 16),
+                ExpansionTile(
+                  title: Text(
+                    'Technical Details',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                  children: [
+                    Text(
+                      'Blockable apps found: ${_installedApps.length}',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                    Text(
+                      'Unblockable patterns: ${unblockablePatterns['packages']!.length} packages, ${unblockablePatterns['keywords']!.length} keywords',
+                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -304,6 +338,51 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
     return null;
   }
 
+  // **NEW: Show why an app is unblockable (for debugging)**
+  void _showUnblockableInfo(Application app) {
+    final reason = _appBlocker.debugWhyUnblockable(app.packageName, app.appName);
+    
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Protected App', style: GoogleFonts.playfairDisplay()),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${app.appName} cannot be blocked because:',
+              style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                reason ?? 'This app is essential for device operation.',
+                style: TextStyle(fontSize: 13, color: Colors.orange.shade800),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'This protection ensures your device remains functional and safe.',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('UNDERSTOOD'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -352,7 +431,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
                       _buildSearchBar(),
                       const SizedBox(height: 16),
 
-                      // App List
+                      // **UPDATED: App List with protection info**
                       _buildAppList(),
                     ],
                   ),
@@ -434,13 +513,25 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${_selectedApps.length} apps selected',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600, 
-                  color: Colors.black87,
-                  fontSize: 15,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${_selectedApps.length} apps selected',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600, 
+                      color: Colors.black87,
+                      fontSize: 15,
+                    ),
+                  ),
+                  Text(
+                    '${_installedApps.length} blockable apps available',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
               ),
               if (_selectedApps.isNotEmpty)
                 TextButton(
@@ -508,7 +599,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
             Icon(Icons.search_off_rounded, size: 48, color: Colors.grey.shade400),
             const SizedBox(height: 12),
             Text(
-              'No apps found',
+              'No blockable apps found',
               style: TextStyle(
                 color: Colors.grey.shade500,
                 fontSize: 16,
@@ -540,6 +631,9 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
 
   Widget _buildAppListItem(Application app) {
     final isSelected = _selectedApps.contains(app.packageName);
+    final isBlockable = _appBlocker.canBlockApp(app.packageName) && 
+                       !_appBlocker.isAppNameUnblockable(app.appName);
+    
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
@@ -553,22 +647,8 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
           ),
         ],
       ),
-      child: CheckboxListTile(
-        value: isSelected,
-        onChanged: (value) => _toggleAppSelection(app.packageName, value!),
-        title: Text(
-          app.appName,
-          style: GoogleFonts.playfairDisplay(
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        subtitle: Text(
-          app.packageName,
-          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-          overflow: TextOverflow.ellipsis,
-        ),
-        secondary: FutureBuilder<Uint8List?>(
+      child: ListTile(
+        leading: FutureBuilder<Uint8List?>(
           future: _getAppIcon(app),
           builder: (context, snapshot) {
             if (snapshot.hasData && snapshot.data != null) {
@@ -607,13 +687,39 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
             );
           },
         ),
-        controlAffinity: ListTileControlAffinity.trailing,
-        activeColor: const Color(0xFF6EC1E4),
-        checkColor: Colors.white,
+        title: Text(
+          app.appName,
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 16,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        subtitle: Text(
+          app.packageName,
+          style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+          overflow: TextOverflow.ellipsis,
+        ),
+        trailing: isBlockable
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (value) => _toggleAppSelection(app.packageName, value!),
+                activeColor: const Color(0xFF6EC1E4),
+                checkColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              )
+            : IconButton(
+                icon: Icon(Icons.info_outline, size: 20, color: Colors.orange.shade600),
+                onPressed: () => _showUnblockableInfo(app),
+                tooltip: 'Why is this app protected?',
+              ),
+        onTap: isBlockable
+            ? () => _toggleAppSelection(app.packageName, !isSelected)
+            : () => _showUnblockableInfo(app),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
         ),
-        tileColor: Colors.white,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
     );

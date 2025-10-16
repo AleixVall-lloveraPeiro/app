@@ -204,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             // POMODORO FOCUS MODE
             _buildPomodoroButton(
               context,
-              title: 'Pomodoro Focus Mode',
+              title: 'Pomodoro Study Mode',
               subtitle: 'Work in focused intervals with 5 minute breaks to maximize productivity.',
               icon: LucideIcons.clock9,
               color: const Color.fromARGB(255, 255, 99, 71),

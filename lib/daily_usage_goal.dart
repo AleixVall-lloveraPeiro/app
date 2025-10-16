@@ -79,32 +79,42 @@ class DailyUsageGoalManager {
 
   /// Calculates the streak based on the previous day's usage and resets the current day's state.
   Future<void> _performDailyResetAndUpdateStreak(SharedPreferences prefs, DateTime now, DateTime? lastResetDate) async {
-    // Only calculate streak if there was a previous day to check against.
+    // **CRITICAL FIX: Calculate streak based on PREVIOUS day's usage**
     if (lastResetDate != null) {
       final dailyLimit = Duration(seconds: prefs.getInt(SharedPreferencesKeys.dailyLimit) ?? 7200);
 
-      // Define the exact time window for the day that just ended.
+      // **FIX: Calculate the previous day's date range correctly**
       final startOfPreviousDay = DateTime(lastResetDate.year, lastResetDate.month, lastResetDate.day);
       final endOfPreviousDay = startOfPreviousDay.add(const Duration(days: 1)).subtract(const Duration(microseconds: 1));
 
-      // Fetch the definitive usage for that specific window from the OS.
+      // **FIX: Fetch usage for the PREVIOUS day, not current day**
       final Map<dynamic, dynamic> stats = await _platform.invokeMethod('getUsageStats', {
         'start': startOfPreviousDay.millisecondsSinceEpoch,
         'end': endOfPreviousDay.millisecondsSinceEpoch,
       });
       final previousDayUsage = Duration(milliseconds: stats['total'] ?? 0);
 
-      // Perform the streak calculation with the accurate data.
-      if (previousDayUsage > Duration.zero && previousDayUsage <= dailyLimit) {
+      // **FIX: Debug logging to see what's happening**
+      debugPrint('🔄 Day Reset - Previous Day Usage: ${_formatDurationForDebug(previousDayUsage)} / ${_formatDurationForDebug(dailyLimit)}');
+
+      // **FIX: Calculate streak based on previous day's usage**
+      final previousDayWasSuccessful = previousDayUsage > Duration.zero && previousDayUsage <= dailyLimit;
+      
+      if (previousDayWasSuccessful) {
         int currentStreak = (prefs.getInt(SharedPreferencesKeys.currentStreak) ?? 0) + 1;
         await prefs.setInt(SharedPreferencesKeys.currentStreak, currentStreak);
         int maxStreak = prefs.getInt(SharedPreferencesKeys.maxStreak) ?? 0;
         if (currentStreak > maxStreak) {
           await prefs.setInt(SharedPreferencesKeys.maxStreak, currentStreak);
         }
+        debugPrint('📈 Streak increased to: $currentStreak days');
       } else {
         await prefs.setInt(SharedPreferencesKeys.currentStreak, 0);
+        debugPrint('📉 Streak reset to 0 - Previous day usage was over limit or zero');
       }
+    } else {
+      // First time setup - no previous day to check
+      debugPrint('🎯 First time setup - no previous day data');
     }
 
     // Reset usage for the new day.
@@ -113,6 +123,12 @@ class DailyUsageGoalManager {
     await prefs.setString(SharedPreferencesKeys.lastResetDate, now.toIso8601String());
     await _saveCachedUsage();
     _usageStreamController.add(_currentUsage);
+  }
+
+  String _formatDurationForDebug(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60);
+    return '${h}h ${m}m';
   }
 
   /// Fetches the latest usage for the current day (from midnight to now).
@@ -341,6 +357,8 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
             _currentUsage = usage;
             _displayUsage = usage; // Reset display to actual system usage
             _lastSystemUpdate = DateTime.now();
+            // **FIX: Also refresh streaks when usage updates to catch day changes**
+            _refreshStreaks();
           });
         }
       });
@@ -352,6 +370,19 @@ class _DailyUsageGoalScreenState extends State<DailyUsageGoalScreen> {
           const SnackBar(content: Text('Failed to load usage data.'))
         );
       }
+    }
+  }
+
+  /// **NEW METHOD: Refresh only streak data**
+  Future<void> _refreshStreaks() async {
+    final currentStreak = await _manager.getCurrentStreak();
+    final maxStreak = await _manager.getMaxStreak();
+    
+    if (mounted) {
+      setState(() {
+        _currentStreak = currentStreak;
+        _maxStreak = maxStreak;
+      });
     }
   }
 

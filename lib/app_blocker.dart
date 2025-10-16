@@ -145,7 +145,7 @@ class AppBlocker {
     final prefs = await SharedPreferences.getInstance();
     final savedApps = prefs.getStringList('blockedAppSettings') ?? [];
     
-    // Filter out any unblockable apps that might have been saved previously
+    // **FIXED: Filter out any unblockable apps that might have been saved previously**
     _blockedAppSettings = savedApps
         .where((packageName) => !_isUnblockableApp(packageName))
         .toSet();
@@ -164,22 +164,27 @@ class AppBlocker {
     await prefs.setBool('appBlockerActive', _isActive);
   }
 
+  /// **FIXED: Enhanced unblockable app detection**
   bool _isUnblockableApp(String packageName) {
-    // Check against package name blacklist
-    if (_unblockablePackages.any((package) => 
-        packageName == package || 
-        packageName.startsWith(package.replaceAll('.*', '')))) {
+    // Convert to lowercase for case-insensitive comparison
+    final packageLower = packageName.toLowerCase();
+
+    // Check against package name blacklist (exact match or prefix)
+    if (_unblockablePackages.any((package) {
+      final pattern = package.replaceAll('.*', '');
+      return packageLower == package.toLowerCase() || 
+             packageLower.startsWith(pattern.toLowerCase());
+    })) {
       return true;
     }
 
     // Check against keyword blacklist in package name
-    if (_unblockableKeywords.any((keyword) => 
-        packageName.toLowerCase().contains(keyword))) {
+    if (_unblockableKeywords.any((keyword) => packageLower.contains(keyword.toLowerCase()))) {
       return true;
     }
 
-    // Exclude this app itself
-    if (packageName.contains('sumaia')) {
+    // Exclude this app itself and any variations
+    if (packageLower.contains('sumaia')) {
       return true;
     }
 
@@ -237,14 +242,33 @@ class AppBlocker {
   bool get isActive => _isActive;
   List<String> get blockedApps => _blockedAppSettings.toList();
 
-  /// Check if an app can be blocked (not in unblockable list)
+  /// **FIXED: Enhanced check if an app can be blocked**
   bool canBlockApp(String packageName) {
     return !_isUnblockableApp(packageName);
+  }
+
+  /// **NEW: Filter list of apps to only return blockable ones**
+  List<String> filterBlockableApps(List<String> allApps) {
+    return allApps.where((app) => canBlockApp(app)).toList();
+  }
+
+  /// **NEW: Check if app name contains unblockable keywords**
+  bool isAppNameUnblockable(String appName) {
+    final nameLower = appName.toLowerCase();
+    return _unblockableKeywords.any((keyword) => nameLower.contains(keyword.toLowerCase()));
   }
 
   /// Get list of unblockable apps for UI display
   List<String> getUnblockableApps() {
     return _unblockablePackages.toList();
+  }
+
+  /// **NEW: Get unblockable app patterns for debugging**
+  Map<String, dynamic> getUnblockablePatterns() {
+    return {
+      'packages': _unblockablePackages.toList(),
+      'keywords': _unblockableKeywords,
+    };
   }
 
   Future<void> toggleBlocker(bool active) async {
@@ -260,9 +284,10 @@ class AppBlocker {
     }
   }
 
+  /// **FIXED: Enhanced add with validation**
   Future<void> addBlockedApp(String packageName) async {
     // Only add if the app is blockable
-    if (!_isUnblockableApp(packageName)) {
+    if (canBlockApp(packageName)) {
       _blockedAppSettings.add(packageName);
       await _saveSettings();
       
@@ -270,6 +295,8 @@ class AppBlocker {
       if (_isActive) {
         _startAppUsageTracking();
       }
+    } else {
+      print('⚠️ Attempted to block unblockable app: $packageName');
     }
   }
 
@@ -278,12 +305,14 @@ class AppBlocker {
     await _saveSettings();
   }
 
-  /// Called by FocusMode to temporarily block an app.
+  /// **FIXED: Enhanced force block with validation**
   void forceBlockApp(String packageName) {
     // Only block if the app is blockable
-    if (!_isUnblockableApp(packageName)) {
+    if (canBlockApp(packageName)) {
       _forceBlockedApps.add(packageName);
       _startAppUsageTracking(); // Ensure the tracker is running.
+    } else {
+      print('⚠️ Attempted to force-block unblockable app: $packageName');
     }
   }
 
@@ -307,13 +336,58 @@ class AppBlocker {
     }
   }
 
-  /// Validate and clean blocked apps list (remove any that became unblockable)
+  /// **FIXED: Enhanced validation and cleanup**
   Future<void> validateBlockedApps() async {
-    final invalidApps = _blockedAppSettings.where(_isUnblockableApp).toSet();
+    final invalidApps = _blockedAppSettings.where((app) => !canBlockApp(app)).toSet();
     if (invalidApps.isNotEmpty) {
+      print('🔄 Removing invalid blocked apps: $invalidApps');
       _blockedAppSettings.removeAll(invalidApps);
       await _saveSettings();
     }
+    
+    // Also clean force-blocked apps
+    final invalidForceApps = _forceBlockedApps.where((app) => !canBlockApp(app)).toSet();
+    if (invalidForceApps.isNotEmpty) {
+      print('🔄 Removing invalid force-blocked apps: $invalidForceApps');
+      _forceBlockedApps.removeAll(invalidForceApps);
+    }
+  }
+
+  /// **NEW: Debug method to check why an app is unblockable**
+  String? debugWhyUnblockable(String packageName, String? appName) {
+    final packageLower = packageName.toLowerCase();
+    final nameLower = appName?.toLowerCase() ?? '';
+    
+    // Check package name patterns
+    for (final package in _unblockablePackages) {
+      final pattern = package.replaceAll('.*', '').toLowerCase();
+      if (packageLower == package.toLowerCase() || packageLower.startsWith(pattern)) {
+        return 'Package matches unblockable pattern: $package';
+      }
+    }
+    
+    // Check package name keywords
+    for (final keyword in _unblockableKeywords) {
+      if (packageLower.contains(keyword.toLowerCase())) {
+        return 'Package contains unblockable keyword: $keyword';
+      }
+    }
+    
+    // Check app name keywords
+    if (appName != null) {
+      for (final keyword in _unblockableKeywords) {
+        if (nameLower.contains(keyword.toLowerCase())) {
+          return 'App name contains unblockable keyword: $keyword';
+        }
+      }
+    }
+    
+    // Check if it's this app itself
+    if (packageLower.contains('sumaia')) {
+      return 'Package belongs to this app';
+    }
+    
+    return null; // App is blockable
   }
 
   void dispose() {
