@@ -10,7 +10,6 @@ import 'package:screen_state/screen_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app/utils/constants.dart';
 
-/// Manages all logic related to daily usage goals, streaks, and data fetching.
 class DailyUsageGoalManager {
   static final DailyUsageGoalManager _instance = DailyUsageGoalManager._internal();
   factory DailyUsageGoalManager() => _instance;
