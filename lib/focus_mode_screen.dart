@@ -535,7 +535,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                                     isPomodoro = value;
                                   });
                                 },
-                                activeColor: Colors.blueAccent,
+                                activeThumbColor: Colors.blueAccent,
                               ),
                             ),
 
@@ -609,7 +609,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                           // CRITICAL FIX: Pass the correct parameters for custom intervals
                           if (isPomodoro) {
                             // For Pomodoro mode, use the selected duration for work sessions
-                            print('🎯 Starting Pomodoro with custom work duration: ${selectedDuration.inMinutes} minutes');
+                            // print('🎯 Starting Pomodoro with custom work duration: ${selectedDuration.inMinutes} minutes');
                             widget.focusMode.start(
                               selectedDuration, // This becomes the work duration
                               appsToBlock: selectedApps,
@@ -617,7 +617,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                             );
                           } else {
                             // For standard timer, just use the duration as-is
-                            print('⏰ Starting standard timer: ${selectedDuration.inMinutes} minutes');
+                            // print('⏰ Starting standard timer: ${selectedDuration.inMinutes} minutes');
                             widget.focusMode.start(
                               selectedDuration,
                               appsToBlock: selectedApps,
@@ -698,7 +698,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
               borderRadius: BorderRadius.circular(24),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.08),
+            color: Colors.black.withAlpha((255 * 0.05).round()),
                   blurRadius: 20,
                   offset: const Offset(0, 10),
                 ),
@@ -744,7 +744,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                               ),
                             ),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.blueAccent.withOpacity(0.7),
+                              backgroundColor: Colors.blueAccent.withAlpha((255 * 0.7).round()),
                               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -801,7 +801,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                 isWorking ? 'Apps are blocked - Stay focused!' : 'Apps are unlocked - Time to relax!',
                 style: TextStyle(
                   fontSize: 16,
-                  color: isWorking ? Colors.blueAccent.withOpacity(0.7) : Colors.green.withOpacity(0.7),
+                  color: isWorking ? Colors.blueAccent.withAlpha((255 * 0.7).round()) : Colors.green.withAlpha((255 * 0.7).round()),
                 ),
               ),
               SizedBox(height: 8),
@@ -809,7 +809,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
                 Container(
                   padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.1),
+                    color: Colors.green.withAlpha((255 * 0.1).round()),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -855,7 +855,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
           return Container(
             padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.blueAccent.withOpacity(0.1),
+              color: Colors.blueAccent.withAlpha((255 * 0.1).round()),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
@@ -893,7 +893,7 @@ class _FocusModeScreenState extends State<FocusModeScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withAlpha((255 * 0.05).round()),
             blurRadius: 10,
           ),
         ],

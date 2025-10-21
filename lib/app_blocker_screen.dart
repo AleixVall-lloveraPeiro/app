@@ -100,6 +100,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
       }
     }
     
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -111,6 +112,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
       ),
     );
     
+    if (!mounted) return;
     Navigator.pop(context, _selectedApps);
   }
 
@@ -379,7 +381,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.06),
+            color: Colors.black.withAlpha((255 * 0.06).round()),
             blurRadius: 25,
             offset: const Offset(0, 8),
           ),
@@ -470,7 +472,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.05),
+            color: Colors.black.withAlpha((255 * 0.05).round()),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -547,7 +549,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
         borderRadius: BorderRadius.circular(14),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withAlpha((255 * 0.04).round()),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -579,7 +581,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
                   borderRadius: BorderRadius.circular(10),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                color: Colors.black.withAlpha((255 * 0.1).round()),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -626,7 +628,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
         color: Colors.white,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withAlpha((255 * 0.1).round()),
             blurRadius: 15,
             offset: const Offset(0, -5),
           ),
@@ -646,7 +648,7 @@ class _AppBlockerScreenState extends State<AppBlockerScreen> {
             borderRadius: BorderRadius.circular(16),
           ),
           elevation: 8,
-          shadowColor: const Color(0xFF6EC1E4).withOpacity(0.3),
+          shadowColor: const Color(0xFF6EC1E4).withAlpha((255 * 0.3).round()),
           padding: const EdgeInsets.symmetric(vertical: 16),
         ),
         child: Row(

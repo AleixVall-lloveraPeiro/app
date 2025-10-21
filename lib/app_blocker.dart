@@ -9,7 +9,7 @@ class AppBlocker {
   AppBlocker._internal();
 
   Set<String> _blockedAppSettings = {}; // Apps blocked via settings
-  Set<String> _forceBlockedApps = {};   // Apps temporarily blocked by Focus Mode
+  final Set<String> _forceBlockedApps = {};   // Apps temporarily blocked by Focus Mode
   bool _isActive = false;               // Is the main blocker toggle on?
   Timer? _trackingTimer;
 
@@ -222,7 +222,7 @@ class AppBlocker {
         }
       } catch (e) {
         // Handle potential errors from the usage stats plugin.
-        print('App usage tracking error: $e');
+        // print('App usage tracking error: $e');
       }
     });
   }

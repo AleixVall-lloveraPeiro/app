@@ -167,7 +167,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: const Color(0xFF6EC1E4).withOpacity(0.1),
+                        color: const Color(0xFF6EC1E4).withAlpha((255 * 0.1).round()),
                       ),
                       child: Icon(Icons.hourglass_bottom, color: const Color(0xFF6EC1E4), size: 28),
                     ),
@@ -269,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: color.withOpacity(0.1),
+              color: color.withAlpha((255 * 0.1).round()),
             ),
             child: Icon(icon, color: color, size: 28),
           ),
@@ -320,10 +320,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       height: 56,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: color.withOpacity(0.15),
+                        color: color.withAlpha((255 * 0.15).round()),
                         boxShadow: [
                           BoxShadow(
-                            color: color.withOpacity(0.5),
+                            color: color.withAlpha((255 * 0.5).round()),
                             blurRadius: 12,
                             spreadRadius: 1,
                           ),
@@ -383,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color.withOpacity(0.1),
+                color: color.withAlpha((255 * 0.1).round()),
               ),
               child: Icon(icon, color: color, size: 28),
             ),
@@ -420,7 +420,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: color.withOpacity(0.1),
+                color: color.withAlpha((255 * 0.1).round()),
               ),
               child: Icon(Icons.arrow_forward_ios, size: 20, color: color),
             ),

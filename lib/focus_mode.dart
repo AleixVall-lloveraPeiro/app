@@ -16,13 +16,10 @@ class FocusMode {
   Duration restDuration = const Duration(minutes: 5);
   VoidCallback? onPomodoroCompleted;
 
-  bool _isPomodoroMode = false;
-
   void start(Duration duration, {required List<String> appsToBlock, bool isPomodoro = false}) {
     if (isRunning.value) return;
 
     _appsToBlock = appsToBlock;
-    _isPomodoroMode = isPomodoro;
 
     if (isPomodoro) {
       workDuration = duration;
@@ -116,7 +113,7 @@ class FocusMode {
 
   // New method to enable app blocking
   void _enableAppBlocking() {
-    print('🔒 Enabling app blocking for ${_appsToBlock.length} apps');
+    // print('🔒 Enabling app blocking for ${_appsToBlock.length} apps');
     for (var appPackageName in _appsToBlock) {
       _appBlocker.forceBlockApp(appPackageName);
     }
@@ -124,7 +121,7 @@ class FocusMode {
 
   // New method to disable app blocking (for breaks)
   void _disableAppBlocking() {
-    print('🔓 Disabling app blocking for break time');
+    // print('🔓 Disabling app blocking for break time');
     for (var appPackageName in _appsToBlock) {
       _appBlocker.forceUnblockApp(appPackageName);
     }
