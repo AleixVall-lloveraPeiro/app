@@ -156,7 +156,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
               const Icon(Icons.lock_clock, size: 80, color: Colors.blueAccent),
               const SizedBox(height: 24),
               const Text(
-                "Per poder mostrar el temps d'ús, cal que donis accés a l'ús del dispositiu.",
+                "To be able to show usage time, you must grant access to device usage.",
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 18, color: Colors.black87),
               ),
@@ -168,7 +168,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   backgroundColor: Colors.blueAccent,
                 ),
-                child: const Text('Concedir accés', style: TextStyle(fontSize: 16, color: Colors.white)),
+                child: const Text('Grant access', style: TextStyle(fontSize: 16, color: Colors.white)),
               ),
             ],
           ),
